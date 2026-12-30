@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 Clarkdf (https://github.com/lonestarsoft/gamevaultapp)
+Required Notice: Copyright 2026 Clarkdf (https://github.com/lonestarsoft/gamevault)
 
 # PolyForm Noncommercial License 1.0.0
 
