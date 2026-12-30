@@ -49,8 +49,8 @@ Exact versions, configuration, the data model, the full API map, and how each op
 ## Quick start
 
 ```bash
-git clone https://github.com/<owner>/gamevaultapp.git
-cd gamevaultapp
+git clone https://github.com/<owner>/gamevault.git
+cd gamevault
 cp .env.example .env
 # Edit .env: at least GAMES_DIR, RCLONE_CONF, RCLONE_REMOTE, B2_BUCKET, RC_PASS
 docker compose up -d --build
@@ -68,7 +68,7 @@ Tips for a first run:
 Choose one:
 
 1. **Build on the server (Repository method).** *Stacks → Add stack → Repository*, point it at this repo with compose path `docker-compose.yaml`, and enter your `.env` values as stack environment variables. For a private repo, enable Git authentication with a read-only token.
-2. **Use the released images.** Every merge to `main` publishes `ghcr.io/<owner>/gamevaultapp-api` and `ghcr.io/<owner>/gamevaultapp-ui`. Set `API_IMAGE`, `UI_IMAGE` (pin a `sha-...` or version tag for repeatable deploys) and `PULL_POLICY=always`. Log the server in to `ghcr.io` with a classic token that has only `read:packages` (*Portainer → Registries*).
+2. **Use the released images.** Every merge to `main` publishes `ghcr.io/<owner>/gamevault-api` and `ghcr.io/<owner>/gamevault-ui`. Set `API_IMAGE`, `UI_IMAGE` (pin a `sha-...` or version tag for repeatable deploys) and `PULL_POLICY=always`. Log the server in to `ghcr.io` with a classic token that has only `read:packages` (*Portainer → Registries*).
 
 To reach it from outside your network, point a Cloudflare Tunnel at `http://<server-ip>:8088` and protect the hostname with Cloudflare Access. Don't port-forward 8088 on your router.
 

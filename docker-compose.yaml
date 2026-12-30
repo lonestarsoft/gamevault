@@ -14,8 +14,8 @@
 #
 # Images: by default both app images are built from this repo. To run the images
 # released to GHCR instead (see .github/workflows/release.yml), set
-#   API_IMAGE=ghcr.io/<owner>/gamevaultapp-api:<tag>
-#   UI_IMAGE=ghcr.io/<owner>/gamevaultapp-ui:<tag>
+#   API_IMAGE=ghcr.io/<owner>/gamevault-api:<tag>
+#   UI_IMAGE=ghcr.io/<owner>/gamevault-ui:<tag>
 #   PULL_POLICY=always
 
 name: gamevault
