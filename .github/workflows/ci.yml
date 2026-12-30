@@ -1,0 +1,122 @@
+# Checks every pull request (and is reused by the release workflow before publishing):
+# backend tests, frontend lint/build, both container images, and a smoke test of the
+# whole stack (nginx -> Spring Boot -> rclone) running from those images.
+name: ci
+
+on:
+  pull_request:     # every PR, including PRs into main
+  workflow_call:    # release.yml runs these checks before publishing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (Java 25)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Test
+        working-directory: backend
+        run: mvn -B -ntp verify
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+  containers:
+    name: Build images and smoke test the stack
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Authenticated Docker Hub pulls (buildkit + base images). Anonymous pulls from
+      # shared runner IPs get rejected ("authentication required"). Skipped on PRs
+      # from forks / when the secrets aren't configured.
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          load: true
+          tags: gamevault-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build UI image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          load: true
+          tags: gamevault-ui:ci
+          cache-from: type=gha,scope=ui
+          cache-to: type=gha,scope=ui,mode=max
+
+      - name: Prepare test data and config
+        run: |
+          scripts/make-test-games.sh ./test-games
+          mkdir -p ci-b2 && chmod 777 ci-b2
+          # "b2" is an alias for the local /b2 folder, standing in for the bucket
+          printf '[b2]\ntype = alias\nremote = /b2\n' > ci-rclone.conf
+          cat > .env <<ENV
+          API_IMAGE=gamevault-api:ci
+          UI_IMAGE=gamevault-ui:ci
+          PULL_POLICY=never
+          APP_PORT=8088
+          GAMES_DIR=$PWD/test-games
+          RCLONE_CONF=$PWD/ci-rclone.conf
+          RCLONE_REMOTE=b2
+          B2_BUCKET=.
+          RC_PASS=ci-$(openssl rand -hex 8)
+          GAME_DEPTHS=3ds=2
+          ENV
+
+      - name: Validate compose file
+        run: docker compose -f docker-compose.yaml -f .github/ci/docker-compose.ci.yaml config --quiet
+
+      - name: Start stack
+        run: docker compose -f docker-compose.yaml -f .github/ci/docker-compose.ci.yaml up -d
+
+      - name: Smoke test
+        run: .github/ci/smoke-test.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yaml -f .github/ci/docker-compose.ci.yaml logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker compose -f docker-compose.yaml -f .github/ci/docker-compose.ci.yaml down -v

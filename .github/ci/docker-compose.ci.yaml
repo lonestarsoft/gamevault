@@ -1,0 +1,6 @@
+# CI-only additions to docker-compose.yaml for the smoke test: a writable folder
+# that stands in for the B2 bucket (rclone.conf aliases the remote to /b2).
+services:
+  rclone:
+    volumes:
+      - ./ci-b2:/b2

@@ -1,0 +1,88 @@
+# Publishes both container images to GHCR when changes land on main (and on
+# version tags), after the full CI checks pass:
+#   ghcr.io/<owner>/<repo>-api   Spring Boot backend (Temurin 25)
+#   ghcr.io/<owner>/<repo>-ui    nginx serving the React UI
+# Tags: latest (main), sha-<short> (every build), and X.Y.Z / X.Y for vX.Y.Z tags.
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # never abort a half-pushed release
+
+jobs:
+  verify:
+    name: Verify
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit # Docker Hub credentials for pulling base images
+    permissions:
+      contents: read
+
+  publish:
+    name: Publish ${{ matrix.image }}
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: backend
+            title: GameVault API
+          - image: ui
+            context: frontend
+            title: GameVault UI
+    steps:
+      - uses: actions/checkout@v7
+
+      # Image names must be lowercase; github.repository keeps the owner's casing
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          # Links the package to this repo (inherits its access) and describes it
+          labels: |
+            org.opencontainers.image.title=${{ matrix.title }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+      - name: Summary
+        run: |
+          {
+            echo "### ${{ matrix.title }}"
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

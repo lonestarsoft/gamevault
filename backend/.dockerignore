@@ -1,0 +1,13 @@
+target/
+.git
+.gitignore
+.idea/
+.vscode/
+*.iml
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+Dockerfile
+.dockerignore

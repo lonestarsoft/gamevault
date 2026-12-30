@@ -1,0 +1,109 @@
+# GameVault stack for Docker Compose / Portainer.
+#
+# Three containers on one private network ("gamevault"):
+#   frontend  nginx: serves the UI and proxies /api to the backend. The only published port.
+#   backend   Spring Boot on Temurin 25. Owns the SQLite database (file on the app-data volume).
+#   rclone    rclone rcd: talks to Backblaze B2. Reachable only by the backend.
+#
+# SQLite is an embedded database (a file, not a server), so it lives inside the
+# backend container on a named volume instead of running as its own container.
+#
+# Portainer: Stacks > Add stack > Repository, compose path "docker-compose.yaml",
+# and set the variables from .env.example under "Environment variables".
+# Locally: cp .env.example .env, edit it, then `docker compose up -d --build`.
+#
+# Images: by default both app images are built from this repo. To run the images
+# released to GHCR instead (see .github/workflows/release.yml), set
+#   API_IMAGE=ghcr.io/<owner>/gamevaultapp-api:<tag>
+#   UI_IMAGE=ghcr.io/<owner>/gamevaultapp-ui:<tag>
+#   PULL_POLICY=always
+
+name: gamevault
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+    image: ${UI_IMAGE:-gamevault-ui:local}
+    pull_policy: ${PULL_POLICY:-build}
+    restart: unless-stopped
+    ports:
+      # Point your Cloudflare Tunnel at http://<server-ip>:${APP_PORT}
+      - "${APP_PORT:-8088}:80"
+    depends_on:
+      - backend
+    networks:
+      - gamevault
+
+  backend:
+    build:
+      context: ./backend
+    image: ${API_IMAGE:-gamevault-api:local}
+    pull_policy: ${PULL_POLICY:-build}
+    restart: unless-stopped
+    environment:
+      RCLONE_URL: http://rclone:5572
+      RCLONE_USER: ${RC_USER:-gamevault}
+      RCLONE_PASS: ${RC_PASS:?Set RC_PASS}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:?Set RCLONE_REMOTE}
+      B2_BUCKET: ${B2_BUCKET:?Set B2_BUCKET}
+      B2_PREFIX: ${B2_PREFIX:-}
+      GAMES_ROOT: /data
+      # Where the rclone container sees the same games folder
+      RCLONE_GAMES_ROOT: /data
+      # Consoles whose games sit deeper than one level, e.g. "3ds=2" for 3ds/USA/<game>
+      GAME_DEPTHS: ${GAME_DEPTHS:-}
+      DB_PATH: /var/lib/gamevault/gamevault.db
+      TZ: ${TZ:-UTC}
+    volumes:
+      # Long syntax with create_host_path: false, so a wrong path fails the deploy
+      # instead of Docker silently creating an empty folder there
+      - type: bind
+        source: ${GAMES_DIR:?Set GAMES_DIR to the host path of your games folder}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - app-data:/var/lib/gamevault
+    depends_on:
+      - rclone
+    # No ports: only nginx reaches the backend, over the gamevault network.
+    networks:
+      - gamevault
+
+  rclone:
+    image: rclone/rclone:${RCLONE_VERSION:-latest}
+    restart: unless-stopped
+    # --bwlimit caps upload speed (e.g. 10M = 10 MB/s, or "08:00,5M 23:00,off" for a schedule).
+    # --log-level INFO logs each copied file and every error rclone retries.
+    command: rcd --rc-addr=:5572 --rc-user=${RC_USER:-gamevault} --rc-pass=${RC_PASS:?Set RC_PASS} --bwlimit="${RCLONE_BWLIMIT:-off}" --log-level=${RCLONE_LOG_LEVEL:-INFO}
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - type: bind
+        source: ${GAMES_DIR:?Set GAMES_DIR to the host path of your games folder}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      # Must be the absolute path of the rclone.conf FILE on the host. If the path
+      # doesn't exist, the deploy fails here (Docker would otherwise create an empty
+      # directory and rclone would report "rclone.conf: is a directory").
+      - type: bind
+        source: ${RCLONE_CONF:?Set RCLONE_CONF to the absolute host path of your rclone.conf file}
+        target: /config/rclone/rclone.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    # No ports: the RC API must never be published (SPEC hard rule 6).
+    networks:
+      - gamevault
+
+networks:
+  gamevault:
+    name: gamevault
+
+volumes:
+  # Holds gamevault.db. Survives redeploys; back it up with the rest of the server.
+  app-data:
+    name: gamevault-app-data

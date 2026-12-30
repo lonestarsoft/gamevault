@@ -1,0 +1,46 @@
+# Weekly dependency updates. Each pull request runs the full CI (tests, image
+# builds, stack smoke test) before you merge it.
+# Minor and patch updates are grouped into one PR per ecosystem; major updates
+# get their own PR so breaking changes are easy to review.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      backend-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Base images in backend/Dockerfile (Maven/Temurin) and frontend/Dockerfile (Node/nginx)
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      base-images-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Chicago
+    groups:
+      actions:
+        patterns: ["*"]
