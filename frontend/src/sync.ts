@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { cancelRun, fetchRuns, isActive, startRun, type SyncAction, type SyncRun } from './api'
+import { cancelRun, clearFinishedRuns, fetchRuns, isActive, startRun, type SyncAction, type SyncRun } from './api'
 
 // Shared view of verify/upload jobs. Polls every second while any job is queued
 // or running, and refreshes console/game data whenever a job finishes.
@@ -42,6 +42,14 @@ export function useCancelRun() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: cancelRun,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['runs'] }),
+  })
+}
+
+export function useClearFinishedRuns() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: clearFinishedRuns,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['runs'] }),
   })
 }

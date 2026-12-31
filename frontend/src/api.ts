@@ -117,6 +117,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => null)
     throw new ApiError(res.status, body?.message ?? res.statusText)
   }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
@@ -155,5 +156,7 @@ export const fetchRuns = () => getJson<SyncRun[]>('/api/sync-runs?recent=8')
 
 export const startRun = (consoleId: number, path: string | null, action: SyncAction) =>
   postJson<SyncRun>('/api/sync-runs', { consoleId, path, action })
+
+export const clearFinishedRuns = () => postJson<void>('/api/sync-runs/clear-finished')
 
 export const cancelRun = (id: number) => postJson<SyncRun>(`/api/sync-runs/${id}/cancel`)

@@ -861,6 +861,30 @@ main {
   margin-right: 6px;
 }
 
+.job-clear {
+  margin-top: 12px;
+  font-family: var(--pixel);
+  font-size: 8px;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  background: none;
+  border: 2px solid var(--ink-dim);
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.job-clear:hover,
+.job-clear:focus-visible {
+  outline: none;
+  color: var(--bg-deep);
+  background: var(--ink-dim);
+}
+
+.job-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .recent-jobs > summary,
 .issues > summary {
   cursor: pointer;

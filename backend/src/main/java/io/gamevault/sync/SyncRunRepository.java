@@ -55,7 +55,7 @@ public class SyncRunRepository {
 	}
 
 	public List<SyncRun> findRecent(int limit) {
-		return jdbc.sql("SELECT * FROM sync_runs ORDER BY id DESC LIMIT ?").param(limit)
+		return jdbc.sql("SELECT * FROM sync_runs WHERE hidden = 0 ORDER BY id DESC LIMIT ?").param(limit)
 				.query(SyncRunRepository::map).list();
 	}
 
@@ -68,6 +68,11 @@ public class SyncRunRepository {
 				      WHERE path IS NULL AND finished_at IS NOT NULL GROUP BY console) latest ON r.id = latest.id
 				""").query(SyncRunRepository::map).list().forEach(r -> result.put(r.console(), r));
 		return result;
+	}
+
+	/** Hides every finished run from the recent list. The rows stay in the database. */
+	public int hideFinished() {
+		return jdbc.sql("UPDATE sync_runs SET hidden = 1 WHERE hidden = 0 AND finished_at IS NOT NULL").update();
 	}
 
 	/** Runs left queued or running by a previous process can't resume. */

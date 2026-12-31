@@ -193,6 +193,7 @@ CREATE TABLE sync_runs (
     remote_only INTEGER NOT NULL DEFAULT 0,
     message TEXT,
     errors TEXT                         -- one "path<TAB>message" per line, max 500
+    -- V2 adds: hidden INTEGER NOT NULL DEFAULT 0  (set by "Clear recent jobs")
 );
 CREATE INDEX sync_runs_console_finished ON sync_runs (console, finished_at);
 ```
@@ -221,6 +222,7 @@ Base path `/api`, JSON only, no authentication (see README). nginx forwards `/ap
 | `GET` | `/api/scan` | `ScanResult` of the latest scan | |
 | `POST` | `/api/sync-runs` | `202` + `SyncRun` (queued) | 400 bad action/path, 404 unknown console/path, 409 overlap |
 | `GET` | `/api/sync-runs?recent=10` | `SyncRun[]`: active jobs in queue order, then up to `recent` (0 to 100) finished ones, newest first | |
+| `POST` | `/api/sync-runs/clear-finished` | `204`. Hides all finished jobs from the recent list (rows are kept; queued and running jobs are untouched) | |
 | `GET` | `/api/sync-runs/{id}` | `SyncRun` | 404 |
 | `POST` | `/api/sync-runs/{id}/cancel` | `SyncRun` (unchanged if already finished) | 404 |
 | `GET` | `/api/status` | `Status` | |

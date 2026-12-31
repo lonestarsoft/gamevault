@@ -105,6 +105,18 @@ class SyncServiceTest {
 	}
 
 	@Test
+	void clearFinishedHidesRunsFromTheListButKeepsThem() {
+		SyncRun run = await(sync.start("ps2", null, SyncRun.VERIFY));
+		assertThat(sync.list(10)).extracting(SyncRun::id).contains(run.id());
+
+		sync.clearFinished();
+
+		assertThat(sync.list(10)).isEmpty();
+		assertThat(sync.find(run.id())).isPresent();
+		assertThat(runs.latestConsoleRuns()).containsKey("ps2");
+	}
+
+	@Test
 	void sizeDifferenceIsAMismatch() {
 		remote.put("ps2", "Fog Castle.chd", 999, "abc");
 		SyncRun run = await(sync.start("ps2", "Fog Castle.chd", SyncRun.VERIFY));
