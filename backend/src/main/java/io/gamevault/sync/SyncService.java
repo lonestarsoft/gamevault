@@ -163,6 +163,11 @@ public class SyncService {
 		return result;
 	}
 
+	/** Removes finished jobs from the recent list; queued and running jobs are untouched. */
+	public int clearFinished() {
+		return runs.hideFinished();
+	}
+
 	static boolean overlaps(String a, String b) {
 		return a == null || b == null || a.equals(b) || a.startsWith(b + "/") || b.startsWith(a + "/");
 	}

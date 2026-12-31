@@ -1,10 +1,11 @@
 import { isActive, type SyncRun } from '../api'
 import { formatAgo, formatDate, formatSize, formatSpeed, plural } from '../format'
-import { describeRun, useCancelRun, useRuns } from '../sync'
+import { describeRun, useCancelRun, useClearFinishedRuns, useRuns } from '../sync'
 
 // Queued and running verify/upload jobs with live progress, plus recent results
 export default function JobsPanel() {
   const { data } = useRuns()
+  const clear = useClearFinishedRuns()
   if (!data || data.length === 0) return null
 
   const active = data.filter(isActive)
@@ -25,6 +26,10 @@ export default function JobsPanel() {
               <FinishedJob key={run.id} run={run} />
             ))}
           </ul>
+          <button type="button" className="job-clear" onClick={() => clear.mutate()} disabled={clear.isPending}>
+            Clear recent jobs
+          </button>
+          {clear.error && <p className="job-note job-note-error">Couldn't clear: {clear.error.message}</p>}
         </details>
       )}
     </section>

@@ -61,6 +61,13 @@ class SyncController {
 		return sync.list(Math.clamp(recent, 0, 100));
 	}
 
+	/** Hides all finished jobs from the recent list. Queued and running jobs stay. */
+	@PostMapping("/clear-finished")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void clearFinished() {
+		sync.clearFinished();
+	}
+
 	@GetMapping("/{id}")
 	SyncRun get(@PathVariable long id) {
 		return sync.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
